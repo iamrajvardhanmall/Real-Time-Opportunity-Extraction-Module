@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" action="{% url 'opportunities' %}" id="filterForm">
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">
+                        <i class="bi bi-search me-1"></i>Search
+                    </label>
+                    <input type="text" name="search" id="searchInput"
+                           class="form-control"
+                           placeholder="Search title or description..."
+                           value="{{ search_query }}">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">
+                        <i class="bi bi-building me-1"></i>University
+                    </label>
+                    <select name="university" class="form-select">
+                        <option value="">All Universities</option>
+                        {% for uni in all_universities %}
+                        <option value="{{ uni.pk }}"
+                            {% if uni_filter == uni.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ uni.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">
+                        <i class="bi bi-tag me-1"></i>Category
+                    </label>
+                    <select name="category" class="form-select">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}"
+                            {% if cat_filter == cat %}selected{% endif %}>
+                            {{ cat|capfirst }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
+                    <a href="{% url 'opportunities' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle me-1"></i>Clear
+                    </a>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- Result count -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="text-muted mb-0">
+        Showing <strong>{{ total_count }}</strong> opportunities
+        {% if search_query %} for "<em>{{ search_query }}</em>"{% endif %}
+    </p>
+    <span class="badge bg-dark">{{ total_count }} results</span>
+</div>
+
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="oppTable">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width:35%">Title</th>
+                        <th>University</th>
+                        <th>Category</th>
+                        <th>Date Posted</th>
+                        <th>Found On</th>
+                        <th>Status</th>
+                        <th>Link</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for opp in opportunities %}
+                    <tr class="{% if opp.is_new %}table-warning{% endif %}" id="opp-row-{{ opp.pk }}">
+
+                        <td>
+                            <div class="fw-semibold">{{ opp.title|truncatechars:60 }}</div>
+                            {% if opp.description %}
+                            <small class="text-muted">{{ opp.description|truncatechars:80 }}</small>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <small>{{ opp.university.name }}</small>
+                        </td>
+
+                        <td>
+                            <span class="badge category-badge cat-{{ opp.category }}">
+                                {{ opp.category|capfirst }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <small class="text-muted">
+                                {{ opp.date_posted|default:"—" }}
+                            </small>
+                        </td>
+
+                        <td>
+                            <small class="text-muted">
+                                {{ opp.scraped_at|date:"M d, Y" }}
+                            </small>
+                        </td>
+
+                        <td>
+                            {% if opp.is_new %}
+                            <span class="badge bg-danger new-badge" id="badge-{{ opp.pk }}">NEW</span>
+                            <button class="btn btn-link btn-sm p-0 ms-1 text-muted mark-seen-btn"
+                                    data-id="{{ opp.pk }}" title="Mark as seen">
+                                <i class="bi bi-check-circle"></i>
+                            </button>
+                            {% else %}
+                            <span class="text-muted small">Seen</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <a href="{{ opp.link }}" target="_blank"
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-box-arrow-up-right"></i>
+                            </a>
+                        </td>
+
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="bi bi-search fs-3 d-block mb-2"></i>
+                            No opportunities found.
+                            {% if search_query or uni_filter or cat_filter %}
+                                <a href="{% url 'opportunities' %}">Clear filters</a>
+                            {% else %}
+                                Run <code>python manage.py seed_data</code> to add sample data.
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+
+{% block extra_scripts %}
+<script>
+const csrfToken = '{{ csrf_token }}';
+
+document.querySelectorAll('.mark-seen-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+        const oppId = this.dataset.id;
+        fetch(`/mark-seen/${oppId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                // Remove NEW badge and highlight
+                const badge = document.getElementById(`badge-${oppId}`);
+                const row = document.getElementById(`opp-row-${oppId}`);
+                if (badge) badge.remove();
+                if (row) row.classList.remove('table-warning');
+                this.remove();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

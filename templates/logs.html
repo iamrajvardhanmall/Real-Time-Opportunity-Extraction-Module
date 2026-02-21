@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" action="{% url 'logs' %}">
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Filter by University</label>
+                    <select name="university" class="form-select">
+                        <option value="">All Universities</option>
+                        {% for uni in all_universities %}
+                        <option value="{{ uni.pk }}"
+                            {% if uni_filter == uni.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ uni.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Filter by Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        <option value="success"   {% if status_filter == 'success' %}selected{% endif %}>Success</option>
+                        <option value="failed"    {% if status_filter == 'failed' %}selected{% endif %}>Failed</option>
+                        <option value="no_change" {% if status_filter == 'no_change' %}selected{% endif %}>No Change</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
+                    <a href="{% url 'logs' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle me-1"></i>Clear
+                    </a>
+                </div>
+
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-dark text-white">
+        <i class="bi bi-journal-text me-2"></i>
+        Scrape Activity Logs
+        <span class="badge bg-secondary ms-2">Last 100</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>University</th>
+                        <th>Status</th>
+                        <th>Timestamp</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>
+                            <i class="bi bi-mortarboard text-warning me-1"></i>
+                            {{ log.university.name }}
+                        </td>
+
+                        <td>
+                            {% if log.status == 'success' %}
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-circle me-1"></i>Success
+                                </span>
+                            {% elif log.status == 'failed' %}
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-x-circle me-1"></i>Failed
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary">
+                                    <i class="bi bi-dash-circle me-1"></i>No Change
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <small class="text-muted">
+                                {{ log.timestamp|date:"M d, Y H:i:s" }}
+                            </small>
+                        </td>
+
+                        <td>
+                            <small>{{ log.message|default:"—"|truncatechars:100 }}</small>
+                        </td>
+
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-5">
+                            <i class="bi bi-journal-x fs-3 d-block mb-2"></i>
+                            No scrape logs found.
+                            {% if status_filter or uni_filter %}
+                                <a href="{% url 'logs' %}">Clear filters</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
